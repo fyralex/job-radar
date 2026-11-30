@@ -10,8 +10,11 @@ from job_radar.http import HttpClient
 from job_radar.sources import (
     PLATFORMS,
     ashby,
+    attribution,
     breezy,
     greenhouse,
+    is_aggregator,
+    jobicy,
     jobvite,
     jsonld,
     lever,
@@ -233,6 +236,122 @@ class TestJsonLd:
         assert posting.location == US_REMOTE
         assert posting.url == "https://example.com/jobs/1"
         assert posting.workplace == "remote"
+
+
+class TestJobicy:
+    BOARD = make_board("jobicy", "geo=usa&industry=engineering")
+
+    def test_fixture(self) -> None:
+        postings = jobicy.parse_jobs(fixture_json("jobicy.json"), self.BOARD)
+        assert len(postings) == 4
+        for p in postings:
+            assert p.board_key == "1"
+            assert p.req_id
+            assert p.url.startswith("https://jobicy.com/jobs/")
+            assert p.workplace == "remote"
+            assert p.employment_type == "full_time"
+            assert p.posted_age_days is not None
+        # Each posting is the employer's, not the board's, so keys match employer boards.
+        assert [p.org for p in postings] == ["Homebound", "TeamSnap", "Juniper Square",
+                                             "hims & hers"]  # fmt: skip
+        assert postings[2].location == US_REMOTE  # "Canada,  USA"
+
+    @pytest.mark.parametrize(
+        ("geo", "location"),
+        [
+            ("USA", US_REMOTE),
+            ("Anywhere", US_REMOTE),
+            ("EMEA,  LATAM,  Canada,  USA", US_REMOTE),
+            ("Europe,  UK", "Remote - Europe, UK"),
+            ("", "Remote"),
+            (None, "Remote"),
+        ],
+    )
+    def test_location(self, geo: str | None, location: str) -> None:
+        assert jobicy.job_location(geo) == location
+
+    def test_contract_and_entities(self) -> None:
+        job = {"id": 7, "url": "https://jobicy.com/jobs/7", "jobTitle": "R&amp;D  Engineer",
+               "companyName": "", "jobType": ["Contract"], "jobGeo": "USA"}  # fmt: skip
+        posting = jobicy.parse_jobs({"jobs": [job]}, self.BOARD)[0]
+        assert posting.title == "R&D Engineer"
+        assert posting.org == "Example Org"  # no company name: the board's org
+        assert posting.employment_type == "contract"
+
+    def test_query(self) -> None:
+        assert jobicy.parse_query("?geo=usa&tag=python,react&industry=") == {
+            "geo": "usa",
+            "tag": "python,react",
+        }
+        with pytest.raises(ValueError, match="sort"):
+            jobicy.parse_query("geo=usa&sort=new")
+        with pytest.raises(ValueError, match="at least one filter"):
+            jobicy.parse_query("industry=")
+
+    def test_bad_payload(self) -> None:
+        with pytest.raises(BoardFetchError):
+            jobicy.parse_jobs({"success": False, "error": "bad geo"}, self.BOARD)
+        with pytest.raises(BoardFetchError):
+            jobicy.parse_jobs({"jobs": "none"}, self.BOARD)
+
+    def test_aggregator_and_attribution(self) -> None:
+        assert is_aggregator("jobicy")
+        assert not is_aggregator("greenhouse")
+        assert attribution("jobicy") == {"name": "Jobicy", "url": "https://jobicy.com"}
+        assert attribution("greenhouse") is None
+
+    @responses.activate
+    def test_fetch_follows_the_cursor(self, client_no_wait: HttpClient) -> None:
+        responses.get("https://jobicy.com/robots.txt", body="User-agent: *\nAllow: /\n")
+        job = {"jobTitle": "Engineer", "companyName": "Acme", "jobGeo": "USA"}
+        first = {"jobs": [{**job, "id": 1, "url": "https://jobicy.com/jobs/1"}], "nextCursor": "c2"}
+        last = {"jobs": [{**job, "id": 2, "url": "https://jobicy.com/jobs/2"}], "nextCursor": None}
+        page2 = responses.get(
+            "https://jobicy.com/api/jobs",
+            json=last,
+            match=[responses.matchers.query_param_matcher(
+                {"geo": "usa", "industry": "engineering", "count": "100", "cursor": "c2"})],
+        )  # fmt: skip
+        page1 = responses.get(
+            "https://jobicy.com/api/jobs",
+            json=first,
+            match=[responses.matchers.query_param_matcher(
+                {"geo": "usa", "industry": "engineering", "count": "100"})],
+        )  # fmt: skip
+        postings = jobicy.fetch_board(client_no_wait, self.BOARD)
+        assert [p.req_id for p in postings] == ["1", "2"]
+        assert page1.call_count == page2.call_count == 1
+
+    @responses.activate
+    def test_fetch_stops_on_a_page_with_nothing_new(self, client_no_wait: HttpClient) -> None:
+        responses.get("https://jobicy.com/robots.txt", body="User-agent: *\nAllow: /\n")
+        job = {"id": 1, "url": "https://jobicy.com/jobs/1", "jobTitle": "Engineer"}
+        api = responses.get(
+            "https://jobicy.com/api/jobs", json={"jobs": [job], "nextCursor": "again"}
+        )
+        assert len(jobicy.fetch_board(client_no_wait, self.BOARD)) == 1
+        assert api.call_count == 2
+
+    @responses.activate
+    def test_fetch_warns_at_the_page_cap(
+        self,
+        client_no_wait: HttpClient,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        monkeypatch.setattr(jobicy, "MAX_PAGES", 2)
+        responses.get("https://jobicy.com/robots.txt", body="User-agent: *\nAllow: /\n")
+        for n in (1, 2):
+            job = {"id": n, "url": f"https://jobicy.com/jobs/{n}", "jobTitle": "Engineer"}
+            responses.get(
+                "https://jobicy.com/api/jobs", json={"jobs": [job], "nextCursor": f"c{n + 1}"}
+            )
+        assert len(jobicy.fetch_board(client_no_wait, self.BOARD)) == 2
+        assert "stopped at 2 pages (2 jobs)" in caplog.text
+
+    def test_fetch_rejects_a_bad_slug(self, client_no_wait: HttpClient) -> None:
+        with pytest.raises(BoardFetchError, match="unknown Jobicy filter"):
+            jobicy.fetch_board(client_no_wait, make_board("jobicy", "q=python"))
 
 
 @responses.activate

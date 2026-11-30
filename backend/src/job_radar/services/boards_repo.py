@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from job_radar.models import BoardRow, ScrapeRunRow
 from job_radar.services.runs_repo import run_json
-from job_radar.sources import PLATFORMS, get_platform
+from job_radar.sources import PLATFORMS, get_platform, jobicy
 from job_radar.sources.common import Board
 from job_radar.sources.options import validate_options
 
@@ -41,6 +41,8 @@ def clean_board_input(data: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("slug or org is too long")
     if platform == "jsonld" and not slug.startswith(("https://", "http://")):
         raise ValueError("a JSON-LD board's slug is the careers page URL")
+    if platform == "jobicy":
+        jobicy.parse_query(slug)  # raises ValueError naming the bad filter
     options = data.get("options") or {}
     if not isinstance(options, dict):
         raise ValueError("options must be an object")

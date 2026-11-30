@@ -15,6 +15,7 @@ from job_radar.sources import (
     ashby,
     breezy,
     greenhouse,
+    jobicy,
     jobvite,
     jsonld,
     lever,
@@ -46,8 +47,28 @@ _MODULES: dict[str, ModuleType] = {
     "jobvite": jobvite,
     "recruitee": recruitee,
     "jsonld": jsonld,
+    "jobicy": jobicy,
 }
 PLATFORMS: dict[str, SourceModule] = {k: cast(SourceModule, m) for k, m in _MODULES.items()}
+
+
+def is_aggregator(platform: str) -> bool:
+    """Aggregators (a module with `AGGREGATOR = True`) list other employers'
+    jobs. Their postings never take over one an employer's own board lists."""
+    return bool(getattr(PLATFORMS.get(platform), "AGGREGATOR", False))
+
+
+def aggregator_platforms() -> list[str]:
+    return [key for key in PLATFORMS if is_aggregator(key)]
+
+
+def attribution(platform: str) -> dict[str, str] | None:
+    """`{"name", "url"}` for a source whose terms ask to be credited, else None."""
+    module = PLATFORMS.get(platform)
+    url = getattr(module, "ATTRIBUTION_URL", None)
+    if module is None or not url:
+        return None
+    return {"name": module.PLATFORM_NAME, "url": str(url)}
 
 
 def get_platform(platform: str) -> SourceModule:

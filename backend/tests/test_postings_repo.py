@@ -74,3 +74,86 @@ def test_open_postings_computes_views(session: Session, board: BoardRow) -> None
     assert view.category == "Tech"
     assert not view.is_new
     assert open_postings(session, rule, T0.date(), new_since=T0 - timedelta(hours=1))[0].is_new
+
+
+@pytest.fixture
+def aggregator(session: Session) -> BoardRow:
+    row = BoardRow(platform="jobicy", slug="geo=usa", org="Jobicy", category="Tech", options={})
+    session.add(row)
+    session.flush()
+    return row
+
+
+def _row(session: Session) -> PostingRow:
+    session.expire_all()
+    return session.scalars(select(PostingRow)).one()
+
+
+def employer(url: str = "https://acme.example/1") -> RawPosting:
+    return RawPosting("1", "Acme", "Tech", "1", "Engineer", "Remote - US", "", 1, url)
+
+
+def listed_by_aggregator() -> RawPosting:
+    return RawPosting("2", "Acme", "Tech", "9", "Engineer", "Remote - US", "", 1, "https://agg/9")
+
+
+def test_aggregator_never_takes_over_an_open_employer_posting(
+    session: Session, board: BoardRow, aggregator: BoardRow
+) -> None:
+    upsert_board_postings(session, board.id, [employer()], T0)
+    later = T0 + timedelta(hours=1)
+    listed = [listed_by_aggregator()]
+    assert upsert_board_postings(session, aggregator.id, listed, later, aggregator=True) == 1
+    row = _row(session)
+    assert (row.board_id, row.url, row.last_seen_at) == (board.id, "https://acme.example/1", T0)
+    # The aggregator dropping the job doesn't close the employer's posting.
+    upsert_board_postings(session, aggregator.id, [], later + timedelta(hours=1), aggregator=True)
+    assert _row(session).closed_at is None
+
+
+def test_aggregator_cannot_reopen_a_job_the_employer_closed(
+    session: Session, board: BoardRow, aggregator: BoardRow
+) -> None:
+    upsert_board_postings(session, board.id, [employer()], T0)
+    closed = T0 + timedelta(hours=1)
+    upsert_board_postings(session, board.id, [], closed)  # filled: gone from the employer
+    later = closed + timedelta(hours=1)
+    upsert_board_postings(session, aggregator.id, [listed_by_aggregator()], later, aggregator=True)
+    row = _row(session)
+    assert (row.board_id, row.url, row.closed_at) == (board.id, "https://acme.example/1", closed)
+
+
+def test_aggregator_refreshes_and_reopens_its_own_postings(
+    session: Session, aggregator: BoardRow
+) -> None:
+    listed = [listed_by_aggregator()]
+    upsert_board_postings(session, aggregator.id, listed, T0, aggregator=True)
+    upsert_board_postings(session, aggregator.id, [], T0 + timedelta(hours=1), aggregator=True)
+    assert _row(session).closed_at is not None
+    reopened = T0 + timedelta(hours=2)
+    upsert_board_postings(session, aggregator.id, listed, reopened, aggregator=True)
+    row = _row(session)
+    assert (row.closed_at, row.last_seen_at) == (None, reopened)
+
+
+def test_aggregator_reopens_a_posting_another_aggregator_closed(
+    session: Session, aggregator: BoardRow
+) -> None:
+    other = BoardRow(platform="jobicy", slug="tag=go", org="Jobicy", category="Tech", options={})
+    session.add(other)
+    session.flush()
+    upsert_board_postings(session, other.id, [listed_by_aggregator()], T0, aggregator=True)
+    upsert_board_postings(session, other.id, [], T0 + timedelta(hours=1), aggregator=True)
+    later = T0 + timedelta(hours=2)
+    upsert_board_postings(session, aggregator.id, [listed_by_aggregator()], later, aggregator=True)
+    row = _row(session)
+    assert (row.board_id, row.closed_at) == (aggregator.id, None)
+
+
+def test_employer_board_takes_over_an_aggregator_posting(
+    session: Session, board: BoardRow, aggregator: BoardRow
+) -> None:
+    upsert_board_postings(session, aggregator.id, [listed_by_aggregator()], T0, aggregator=True)
+    upsert_board_postings(session, board.id, [employer()], T0 + timedelta(hours=1))
+    row = _row(session)
+    assert (row.board_id, row.url) == (board.id, "https://acme.example/1")

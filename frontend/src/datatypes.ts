@@ -43,6 +43,13 @@ export interface Posting {
   is_new: boolean;
   local: boolean;
   profile_ids: number[]; // enabled job profiles whose title terms this posting matches
+  via: Attribution | null; // the aggregator to credit; null for employer boards
+}
+
+// A job source whose terms ask to be credited with a visible link (Jobicy...).
+export interface Attribution {
+  name: string;
+  url: string;
 }
 
 export interface BoardFailure {

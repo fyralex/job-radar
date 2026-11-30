@@ -8,7 +8,7 @@ same key also identifies marks.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -43,6 +43,9 @@ class PostingView:
     first_seen_at: datetime
     is_new: bool
     local: bool
+    # The source to credit, `{"name", "url"}`, for aggregators whose terms ask
+    # for attribution (sources.attribution); None for employer boards.
+    via: Mapping[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -107,6 +110,7 @@ def make_view(
     rule: LocationRule,
     today: date,
     new_since: datetime | None,
+    via: Mapping[str, str] | None = None,
 ) -> PostingView:
     return PostingView(
         id=id,
@@ -125,4 +129,5 @@ def make_view(
         first_seen_at=first_seen_at,
         is_new=new_since is not None and first_seen_at > new_since,
         local=rule.is_local(location),
+        via=via,
     )

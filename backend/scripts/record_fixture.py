@@ -2,6 +2,8 @@
 
     python scripts/record_fixture.py greenhouse gitlab tests/fixtures/greenhouse.json
     python scripts/record_fixture.py jobvite q6NaVfwI/tylertech tests/fixtures/jobvite.xml
+    python scripts/record_fixture.py jobicy 'geo=usa&industry=engineering' \
+        tests/fixtures/jobicy.json
 
 Goes through the same polite HttpClient as the app (honest User-Agent,
 robots.txt, throttle). Keeps the first --keep postings and drops descriptions,
@@ -24,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from job_radar.http import HttpClient
 
 DROP_KEYS = re.compile(
-    r"description|content|additional|lists|opening|closing|body|summary|requirements|"
+    r"description|excerpt|logo|content|additional|lists|opening|closing|body|summary|requirements|"
     r"benefits|email|recruit|hiring|manager|contact|creator|owner|user|employee|salary|"
     r"apply.?(form|questions)|questions|compliance|metadata|departments|custom",
     re.IGNORECASE,
@@ -41,6 +43,7 @@ URLS = {
     "recruitee": "https://{slug}.recruitee.com/api/offers/",
     "jobvite": "https://app.jobvite.com/CompanyJobs/Xml.aspx?c={slug}",
     "jsonld": "{slug}",
+    "jobicy": "https://jobicy.com/api/jobs?count=20&{slug}",
 }
 
 

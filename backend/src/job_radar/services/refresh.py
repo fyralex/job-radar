@@ -32,6 +32,7 @@ from job_radar.services.postings_repo import upsert_board_postings
 from job_radar.services.runs_repo import prune_runs, record_run
 from job_radar.services.scraper import ClientFactory, fetch_boards
 from job_radar.services.settings_repo import get_settings
+from job_radar.sources import is_aggregator
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +120,13 @@ def _run_holding_lock(
                 started = result.started_at or now
                 finished = result.finished_at or now
                 if result.ok:
-                    count = upsert_board_postings(session, row.id, result.postings, now)
+                    count = upsert_board_postings(
+                        session,
+                        row.id,
+                        result.postings,
+                        now,
+                        aggregator=is_aggregator(row.platform),
+                    )
                     row.last_status, row.last_error, row.last_count = "ok", None, count
                     total += count
                     record_run(

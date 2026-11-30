@@ -424,13 +424,15 @@ class TestHimalayas:
                 "applicationLink": f"https://himalayas.app/{n}", "pubDate": published}  # fmt: skip
 
     @responses.activate
-    def test_fetch_pages_until_jobs_are_old(self, client_no_wait: HttpClient) -> None:
+    def test_fetch_pages_until_a_page_has_nothing_new(self, client_no_wait: HttpClient) -> None:
         responses.get("https://himalayas.app/robots.txt", body="User-agent: *\nAllow: /\n")
+        expired = {**self._job(3, 1), "expiryDate": 1}
         pages = {
-            1: [self._job(1, 30), self._job(2, 1)],  # a pinned old job, then recent ones
-            2: [self._job(3, 5), self._job(4, 20)],
-            3: [self._job(5, 20), self._job(6, 25)],  # all older than MAX_AGE_DAYS: stop
-            4: [self._job(7, 1)],
+            1: [self._job(1, 40), self._job(2, 1)],  # old jobs are kept: filters run at read time
+            2: [expired],  # nothing to keep, but a new job: keep paging
+            3: [self._job(4, 2)],
+            4: [self._job(1, 40), self._job(2, 1)],  # all seen already: stop
+            5: [self._job(5, 1)],
         }
         query = {"q": "software engineer", "country": "US", "sort": "recent"}
         calls = {
@@ -442,8 +444,8 @@ class TestHimalayas:
             for n, jobs in pages.items()
         }
         postings = himalayas.fetch_board(client_no_wait, self.BOARD)
-        assert [p.title for p in postings] == ["Engineer 2", "Engineer 3"]
-        assert [calls[n].call_count for n in pages] == [1, 1, 1, 0]
+        assert [p.title for p in postings] == ["Engineer 1", "Engineer 2", "Engineer 4"]
+        assert [calls[n].call_count for n in pages] == [1, 1, 1, 1, 0]
 
     @responses.activate
     def test_fetch_stops_on_an_empty_page_and_warns_at_the_cap(

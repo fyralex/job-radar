@@ -21,12 +21,12 @@ allows 60 a minute). Clause 30A allows only the documented API.
 
 Quirks:
 - Pagination: results are requested with `sort=recent`, newest first after a
-  few pinned jobs, so paging stops at the first page whose jobs are all older
-  than `MAX_AGE_DAYS`, at an empty page, at a page that adds nothing new, or at
-  `MAX_PAGES` (logged as a warning). `totalCount` is an estimate and isn't used.
-- A board covers the last `MAX_AGE_DAYS`: older jobs (pinned ones on page 1,
-  or the tail of the last page) are left out, so what a board lists doesn't
-  depend on where paging happened to stop.
+  few pinned jobs, and paging stops at an empty page, a page whose jobs (by
+  `guid`, before any are skipped) were all seen already, or `MAX_PAGES`. Hitting
+  the cap logs a warning: the oldest matches are left out, and closed if they
+  were open, so a search that broad should be narrowed. `totalCount` is an
+  estimate and isn't used. No age cutoff is applied here; the dashboard's age
+  filter runs at read time.
 - `pubDate` is Unix seconds and the docs call it the last update, not the first
   publication, so a re-posted job looks newer than it is.
 - `expiryDate` (Unix seconds): a job past it is skipped, so it closes like any
@@ -78,8 +78,7 @@ API_URL = "https://himalayas.app/jobs/api/search"
 FILTERS = frozenset(
     {"q", "country", "seniority", "employment_type", "company", "exclude_worldwide"}
 )
-MAX_PAGES = 30
-MAX_AGE_DAYS = 7  # the dashboard's default age filter
+MAX_PAGES = 50
 SHOWN_COUNTRIES = 3
 _US = frozenset({"united states", "usa", "us"})
 
@@ -156,27 +155,26 @@ def parse_jobs(payload: object, board: Board, now: datetime | None = None) -> li
     return postings
 
 
-def _old(posting: RawPosting) -> bool:
-    return posting.posted_age_days is not None and posting.posted_age_days > MAX_AGE_DAYS
-
-
 def fetch_board(client: HttpClient, board: Board) -> list[RawPosting]:
     try:
         filters = parse_query(board.slug)
     except ValueError as exc:
         raise BoardFetchError(f"{board.org}: {exc}") from exc
     postings: list[RawPosting] = []
-    seen: set[str] = set()
+    kept: set[str] = set()  # req_ids already in `postings`
+    seen: set[str] = set()  # guids of every job on the pages so far
     for page in range(1, MAX_PAGES + 1):
         params: dict[str, str | int] = {**filters, "sort": "recent", "page": page}
         payload = client.get_json(API_URL, params=params)
         jobs = payload.get("jobs") if isinstance(payload, dict) else None
-        parsed = parse_jobs(payload, board)
-        new = [p for p in parsed if p.req_id not in seen]
-        seen.update(p.req_id for p in new)
-        postings += [p for p in new if not _old(p)]
-        if not jobs or not new or all(_old(p) for p in new):
+        guids = {str(j.get("guid")) for j in jobs or [] if isinstance(j, dict) and j.get("guid")}
+        for posting in parse_jobs(payload, board):
+            if posting.req_id not in kept:
+                kept.add(posting.req_id)
+                postings.append(posting)
+        if not jobs or not guids - seen:
             break
+        seen |= guids
     else:
         logger.warning(
             "%s: stopped at %d pages (%d jobs); narrow the search to see the rest",

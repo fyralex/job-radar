@@ -21,6 +21,7 @@ export function posting(overrides: Partial<Posting> = {}): Posting {
     is_new: false,
     local: true,
     profile_ids: [],
+    via: null,
     ...overrides,
   };
 }

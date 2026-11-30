@@ -148,6 +148,7 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border);
 .card { padding: 12px; border: 1px solid var(--border); border-radius: 8px; display: grid; gap: 6px; }
 .card-title { font-weight: 600; }
 .card-meta { display: grid; gap: 2px; color: var(--muted); font-size: 0.9rem; }
+.via { color: var(--muted); font-size: 0.85em; white-space: nowrap; }
 .sort-select { flex-direction: row; align-items: center; gap: 8px; margin: 8px 0; }
 
 .failures, .marks { margin: 16px 0; }

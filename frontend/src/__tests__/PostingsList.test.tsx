@@ -60,6 +60,16 @@ describe('PostingsList', () => {
     expect(cells.getByText('type unknown')).toBeTruthy();
   });
 
+  it('credits an aggregator with a visible link, and nothing for employer boards', () => {
+    const viaJobicy = posting({org: 'Acme', via: {name: 'Jobicy', url: 'https://jobicy.com'}});
+    const direct = posting({org: 'Beta'});
+    render(<PostingsList postings={[viaJobicy, direct]} />);
+    const credit = screen.getByRole('link', {name: 'Jobicy'});
+    expect(credit.getAttribute('href')).toBe('https://jobicy.com');
+    expect(credit.closest('td')?.textContent).toBe('Acme via Jobicy');
+    expect(screen.getAllByText(/^via/)).toHaveLength(1);
+  });
+
   it('sorts by a column when its header is clicked', () => {
     const b = posting({org: 'Beta'});
     const a = posting({org: 'Alpha'});

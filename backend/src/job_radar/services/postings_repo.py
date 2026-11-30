@@ -6,6 +6,12 @@
 - Previously open on this board but missing now: closed_at = now (kept for
   history, hidden from the dashboard).
 A failed board is not touched, so a temporary outage never closes its jobs.
+
+An aggregator board (Jobicy...) lists other employers' jobs, so its postings
+can share a key with one from the employer's own board. It only refreshes rows
+it owns or reopens closed ones: an open posting from another board keeps that
+board, its URL and its open/closed lifecycle. An employer board always takes a
+row over, so the direct link wins.
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ from sqlalchemy.orm import Session
 from job_radar.models import BoardRow, PostingRow
 from job_radar.services.filters import PostingView, make_view, posting_key
 from job_radar.services.location import LocationRule
+from job_radar.sources import attribution
 from job_radar.sources.common import RawPosting
 
 
@@ -30,7 +37,12 @@ def _posted_on(posting: RawPosting, today: date) -> date | None:
 
 
 def upsert_board_postings(
-    session: Session, board_id: int, postings: Sequence[RawPosting], now: datetime
+    session: Session,
+    board_id: int,
+    postings: Sequence[RawPosting],
+    now: datetime,
+    *,
+    aggregator: bool = False,
 ) -> int:
     """Returns how many unique postings the board has now."""
     rows: dict[str, dict[str, object]] = {}
@@ -72,6 +84,11 @@ def upsert_board_postings(
                 "last_seen_at": stmt.excluded.last_seen_at,
                 "closed_at": None,
             },
+            where=(
+                (PostingRow.board_id == stmt.excluded.board_id) | PostingRow.closed_at.is_not(None)
+                if aggregator
+                else None
+            ),
         )
         session.execute(stmt)
     session.execute(
@@ -90,12 +107,12 @@ def open_postings(
     session: Session, rule: LocationRule, today: date, new_since: datetime | None
 ) -> list[PostingView]:
     stmt = (
-        select(PostingRow, BoardRow.category)
+        select(PostingRow, BoardRow.category, BoardRow.platform)
         .join(BoardRow, BoardRow.id == PostingRow.board_id)
         .where(PostingRow.closed_at.is_(None), BoardRow.enabled.is_(True))
     )
     views: list[PostingView] = []
-    for row, category in session.execute(stmt).tuples():
+    for row, category, platform in session.execute(stmt).tuples():
         views.append(
             make_view(
                 id=row.id,
@@ -113,6 +130,7 @@ def open_postings(
                 rule=rule,
                 today=today,
                 new_since=new_since,
+                via=attribution(platform),
             )
         )
     return views

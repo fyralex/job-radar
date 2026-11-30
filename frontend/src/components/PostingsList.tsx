@@ -90,6 +90,23 @@ function ActionMenu({
   );
 }
 
+// The employer, plus a visible credit for aggregators whose terms require one.
+function Org({posting}: {posting: Posting}) {
+  const {org, via} = posting;
+  if (!via) return <>{org}</>;
+  return (
+    <>
+      {org}{' '}
+      <span className="via">
+        via{' '}
+        <a href={via.url} target="_blank" rel="noreferrer">
+          {via.name}
+        </a>
+      </span>
+    </>
+  );
+}
+
 function Location({posting}: {posting: Posting}) {
   return (
     <>
@@ -199,7 +216,9 @@ export function PostingsList({
                   {p.title}
                 </a>
                 <div className="card-meta">
-                  <span>{p.org}</span>
+                  <span>
+                    <Org posting={p} />
+                  </span>
                   <span>
                     <Location posting={p} />
                   </span>
@@ -246,7 +265,9 @@ export function PostingsList({
         <tbody>
           {sorted.map((p) => (
             <tr key={p.posting_key}>
-              <td>{p.org}</td>
+              <td>
+                <Org posting={p} />
+              </td>
               <td>
                 {p.is_new && <span className="new-badge">New</span>}
                 <a href={p.url} target="_blank" rel="noreferrer">

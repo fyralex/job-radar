@@ -137,6 +137,7 @@ class TestBoards:
                 "true or false",
             ),
             ({"platform": "jsonld", "slug": "example.com", "org": "X"}, "careers page URL"),
+            ({"platform": "jobicy", "slug": "q=python", "org": "X"}, "unknown Jobicy filter"),
         ],
     )
     def test_validation(self, api: FlaskClient, body: dict[str, Any], message: str) -> None:
@@ -279,6 +280,17 @@ class TestPostings:
         _seed_postings(session, board["id"], [raw("Engineer", "Remote - US")])
         assert api.post("/api/visits").json["new_since"] is not None
         assert api.get("/api/postings").json["postings"][0]["is_new"] is True
+
+    def test_aggregator_postings_credit_their_source(
+        self, api: FlaskClient, session: Session
+    ) -> None:
+        employer = _board(api)
+        jobicy = _board(api, platform="jobicy", slug="geo=usa", org="Jobicy")
+        _seed_postings(session, employer["id"], [raw("Engineer", "Remote - US")])
+        _seed_postings(session, jobicy["id"], [raw("Designer", "Remote - US")])
+        via = {p["title"]: p["via"] for p in api.get("/api/postings").json["postings"]}
+        assert via == {"Engineer": None,
+                       "Designer": {"name": "Jobicy", "url": "https://jobicy.com"}}  # fmt: skip
 
     def test_failures_and_bad_params(self, api: FlaskClient, session: Session) -> None:
         board = _board(api)

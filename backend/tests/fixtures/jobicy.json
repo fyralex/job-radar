@@ -1,0 +1,87 @@
+{
+  "apiVersion": "2.3.05",
+  "documentationUrl": "https://jobi.cy/apidocs",
+  "unifiedEndpoint": "https://jobicy.com/api/jobs",
+  "friendlyNotice": "Thanks for using Jobicy API! Please ensure Jobicy is clearly credited with a direct link to the source, and all application buttons redirect to the original job URL provided in this feed. That\u2019s all! You might be building something amazing, we wish you the best of luck!",
+  "jobCount": 20,
+  "lastUpdate": "2026-11-30T10:52:09+00:00",
+  "nextCursor": "AwAAAABrDYeGAAAAAGsKzNwAAAAAAAKDGLHfAsT7rZzcU3mhHOG3Dp24yPZe3TFYOe4Pp5OLrFNfqnkXyEdEsqajrrP2wQi0SYpWtMrP1pNBpjN2M3Q-MQ0",
+  "hasMore": true,
+  "appliedFilters": {
+    "count": 20,
+    "geo": "usa",
+    "industry": "engineering"
+  },
+  "jobs": [
+    {
+      "id": 164931,
+      "url": "https://jobicy.com/jobs/164931-senior-staff-ai-engineer",
+      "jobSlug": "164931-senior-staff-ai-engineer",
+      "jobTitle": "Senior / Staff AI Engineer",
+      "companyName": "Homebound",
+      "companyLogo": "https://jobicy.com/data/server-nyc0409/galaxy/mercury/2021/04/Homebound.jpg",
+      "jobIndustry": [
+        "Software Engineering"
+      ],
+      "jobType": [
+        "Full-Time"
+      ],
+      "jobGeo": "USA",
+      "jobLevel": "Senior",
+      "pubDate": "2026-11-30T10:52:09+00:00"
+    },
+    {
+      "id": 158129,
+      "url": "https://jobicy.com/jobs/158129-senior-fullstack-engineer-be-leaning",
+      "jobSlug": "158129-senior-fullstack-engineer-be-leaning",
+      "jobTitle": "Senior Fullstack Engineer (BE-leaning)",
+      "companyName": "TeamSnap",
+      "companyLogo": "https://jobicy.com/data/server-nyc0409/galaxy/mercury/2021/01/WRILS-210112010303-582315.png",
+      "jobIndustry": [
+        "Software Engineering"
+      ],
+      "jobType": [
+        "Full-Time"
+      ],
+      "jobGeo": "USA",
+      "jobLevel": "Senior",
+      "pubDate": "2026-11-30T03:40:54+00:00"
+    },
+    {
+      "id": 158069,
+      "url": "https://jobicy.com/jobs/158069-senior-software-engineer-platform-4",
+      "jobSlug": "158069-senior-software-engineer-platform-4",
+      "jobTitle": "Senior Software Engineer, Platform",
+      "companyName": "Juniper Square",
+      "companyLogo": "https://jobicy.com/data/server-nyc0409/galaxy/mercury/2022/01/90c359a8bed816e81ea39fa33a8314f3.png",
+      "jobIndustry": [
+        "Software Engineering"
+      ],
+      "jobType": [
+        "Full-Time"
+      ],
+      "jobGeo": "Canada,  USA",
+      "jobLevel": "Senior",
+      "pubDate": "2026-11-30T03:36:12+00:00"
+    },
+    {
+      "id": 158050,
+      "url": "https://jobicy.com/jobs/158050-director-engineering-care",
+      "jobSlug": "158050-director-engineering-care",
+      "jobTitle": "Director, Engineering - Care",
+      "companyName": "hims &#038; hers",
+      "companyLogo": "https://jobicy.com/data/server-nyc0409/galaxy/mercury/2023/11/e7b9b920-221.jpeg",
+      "jobIndustry": [
+        "Software Engineering"
+      ],
+      "jobType": [
+        "Full-Time"
+      ],
+      "jobGeo": "USA",
+      "jobLevel": "Director",
+      "pubDate": "2026-11-30T03:36:03+00:00"
+    }
+  ],
+  "statusCode": 200,
+  "success": true
+}

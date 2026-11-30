@@ -40,6 +40,8 @@ def posting_json(p: PostingView, profile_ids: list[int]) -> dict[str, Any]:
         "first_seen_at": p.first_seen_at.isoformat(),
         "is_new": p.is_new,
         "local": p.local,
+        # The aggregator to credit ({"name", "url"}), or None for employer boards.
+        "via": dict(p.via) if p.via else None,
         # Enabled profiles whose title terms this posting matches, so the UI
         # can switch profile tabs and count each one without new requests.
         "profile_ids": profile_ids,

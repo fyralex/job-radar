@@ -92,7 +92,9 @@ it.
   Postings API, Ashby Posting API, Teamtailor `jobs.json`, Workable widget
   feed, Recruitee offers API, Breezy `json`, Jobvite XML feed.
 - Documented public aggregator APIs the owner approved, used within their
-  terms: Jobicy Jobs API (#46; credit Jobicy, keep its listing URL).
+  terms: Jobicy Jobs API (#46; credit Jobicy, keep its listing URL) and the
+  Himalayas jobs search API (#47; credit Himalayas, Apply through its
+  `applicationLink`, drop expired jobs, never pass the jobs on).
 - schema.org `JobPosting` markup (ld+json) on a public careers page, which
   employers publish for search engines to read.
 
@@ -197,12 +199,14 @@ Every `sources/<platform>.py` exports:
 - A pure `parse_*` function that turns the raw response into postings, so
   tests can run it on fixtures.
 
-An aggregator (Jobicy), which lists other employers' jobs, also sets
+An aggregator (Jobicy, Himalayas), which lists other employers' jobs, also sets
 `AGGREGATOR = True` and, when its terms ask for credit, `ATTRIBUTION_URL`. Its
 postings carry the employer's name as `org`; they never take over a posting an
 employer's own board lists, nor reopen one it closed
 (`postings_repo.upsert_board_postings`),
-and the dashboard shows "via <name>" linked to `ATTRIBUTION_URL`.
+and the dashboard shows "via <name>" linked to `ATTRIBUTION_URL`. Its slug is
+a search; an optional `parse_query(slug)` that raises ValueError lets the
+boards API reject a bad one when the board is saved.
 
 Register the module in `sources/__init__.py`. Boards are rows in the `boards`
 table, added in the UI or with `flask boards import`. Platform quirks

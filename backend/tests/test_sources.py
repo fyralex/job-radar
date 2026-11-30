@@ -3,6 +3,8 @@ small inline cases for each platform's quirks."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 import responses
 
@@ -13,6 +15,7 @@ from job_radar.sources import (
     attribution,
     breezy,
     greenhouse,
+    himalayas,
     is_aggregator,
     jobicy,
     jobvite,
@@ -352,6 +355,121 @@ class TestJobicy:
     def test_fetch_rejects_a_bad_slug(self, client_no_wait: HttpClient) -> None:
         with pytest.raises(BoardFetchError, match="unknown Jobicy filter"):
             jobicy.fetch_board(client_no_wait, make_board("jobicy", "q=python"))
+
+
+class TestHimalayas:
+    BOARD = make_board("himalayas", "q=software engineer&country=US")
+    NOW = datetime(2026, 11, 30, 18, tzinfo=UTC)
+
+    def test_fixture(self) -> None:
+        postings = himalayas.parse_jobs(fixture_json("himalayas.json"), self.BOARD, self.NOW)
+        assert len(postings) == 4
+        for p in postings:
+            assert p.board_key == "1"
+            assert p.req_id.startswith("https://himalayas.app/companies/")
+            # Terms 113(a): the Apply link is the API's applicationLink, unchanged.
+            assert p.url.endswith("?utm_source=api")
+            assert p.workplace == "remote"
+            assert p.employment_type == "full_time"
+            assert p.location == US_REMOTE  # every fixture job lists the United States
+            assert p.posted_age_days is not None
+        assert [p.org for p in postings[2:]] == ["PSI Services LLC", "Surge AI"]
+        assert postings[2].title == "Senior Certification Exam Developer"
+
+    @pytest.mark.parametrize(
+        ("restrictions", "location"),
+        [
+            (["United States"], US_REMOTE),
+            (["Canada", "United States"], US_REMOTE),
+            ([], US_REMOTE),  # no restriction: open anywhere
+            (None, US_REMOTE),
+            (["Canada"], "Remote - Canada"),
+            (["Germany", "France", "Spain", "Italy", "Poland"],
+             "Remote - Germany, France, Spain (+2 more)"),
+        ],
+    )  # fmt: skip
+    def test_location(self, restrictions: list[str] | None, location: str) -> None:
+        assert himalayas.job_location(restrictions) == location
+
+    def test_expired_jobs_are_skipped(self) -> None:
+        now = self.NOW.timestamp()
+        job = {"title": "Engineer", "companyName": "Acme", "employmentType": "Contractor",
+               "applicationLink": "https://himalayas.app/x?utm_source=api", "guid": "g",
+               "pubDate": now - 86400, "locationRestrictions": ["United States"]}  # fmt: skip
+        live = himalayas.parse_jobs(
+            {"jobs": [{**job, "expiryDate": now + 60}]}, self.BOARD, self.NOW
+        )
+        assert [(p.employment_type, p.posted_age_days) for p in live] == [("contract", 1)]
+        gone = {**job, "expiryDate": now - 60}
+        assert himalayas.parse_jobs({"jobs": [gone]}, self.BOARD, self.NOW) == []
+
+    def test_query(self) -> None:
+        assert himalayas.parse_query("q=data engineer&country=US&seniority=") == {
+            "q": "data engineer",
+            "country": "US",
+        }
+        with pytest.raises(ValueError, match="unknown Himalayas filter 'sort'"):
+            himalayas.parse_query("q=x&sort=salaryDesc")
+        with pytest.raises(ValueError, match="at least one filter"):
+            himalayas.parse_query("country=")
+
+    def test_bad_payload(self) -> None:
+        with pytest.raises(BoardFetchError):
+            himalayas.parse_jobs({"error": "nope"}, self.BOARD)
+
+    @staticmethod
+    def _job(n: int, age_days: int) -> dict[str, object]:
+        published = datetime.now(tz=UTC).timestamp() - age_days * 86400
+        return {"title": f"Engineer {n}", "companyName": "Acme", "guid": f"g{n}",
+                "applicationLink": f"https://himalayas.app/{n}", "pubDate": published}  # fmt: skip
+
+    @responses.activate
+    def test_fetch_pages_until_a_page_has_nothing_new(self, client_no_wait: HttpClient) -> None:
+        responses.get("https://himalayas.app/robots.txt", body="User-agent: *\nAllow: /\n")
+        expired = {**self._job(3, 1), "expiryDate": 1}
+        pages = {
+            1: [self._job(1, 40), self._job(2, 1)],  # old jobs are kept: filters run at read time
+            2: [expired],  # nothing to keep, but a new job: keep paging
+            3: [self._job(4, 2)],
+            4: [self._job(1, 40), self._job(2, 1)],  # all seen already: stop
+            5: [self._job(5, 1)],
+        }
+        query = {"q": "software engineer", "country": "US", "sort": "recent"}
+        calls = {
+            n: responses.get(
+                "https://himalayas.app/jobs/api/search",
+                json={"jobs": jobs},
+                match=[responses.matchers.query_param_matcher({**query, "page": str(n)})],
+            )
+            for n, jobs in pages.items()
+        }
+        postings = himalayas.fetch_board(client_no_wait, self.BOARD)
+        assert [p.title for p in postings] == ["Engineer 1", "Engineer 2", "Engineer 4"]
+        assert [calls[n].call_count for n in pages] == [1, 1, 1, 1, 0]
+
+    @responses.activate
+    def test_fetch_stops_on_an_empty_page_and_warns_at_the_cap(
+        self,
+        client_no_wait: HttpClient,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        responses.get("https://himalayas.app/robots.txt", body="User-agent: *\nAllow: /\n")
+        url = "https://himalayas.app/jobs/api/search"
+        responses.get(url, json={"jobs": [self._job(1, 1)]})
+        responses.get(url, json={"jobs": []})
+        assert len(himalayas.fetch_board(client_no_wait, self.BOARD)) == 1
+        assert "stopped at" not in caplog.text
+
+        monkeypatch.setattr(himalayas, "MAX_PAGES", 2)
+        responses.replace(responses.GET, url, json={"jobs": [self._job(1, 1)]})
+        responses.add(responses.GET, url, json={"jobs": [self._job(2, 1)]})
+        assert len(himalayas.fetch_board(client_no_wait, self.BOARD)) == 2
+        assert "stopped at 2 pages (2 jobs)" in caplog.text
+
+    def test_aggregator_and_attribution(self) -> None:
+        assert is_aggregator("himalayas")
+        assert attribution("himalayas") == {"name": "Himalayas", "url": "https://himalayas.app"}
 
 
 @responses.activate

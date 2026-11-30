@@ -91,6 +91,8 @@ it.
 - Documented public job-board APIs and feeds: Greenhouse Job Board API, Lever
   Postings API, Ashby Posting API, Teamtailor `jobs.json`, Workable widget
   feed, Recruitee offers API, Breezy `json`, Jobvite XML feed.
+- Documented public aggregator APIs the owner approved, used within their
+  terms: Jobicy Jobs API (#46; credit Jobicy, keep its listing URL).
 - schema.org `JobPosting` markup (ld+json) on a public careers page, which
   employers publish for search engines to read.
 
@@ -195,6 +197,12 @@ Every `sources/<platform>.py` exports:
 - A pure `parse_*` function that turns the raw response into postings, so
   tests can run it on fixtures.
 
+An aggregator (Jobicy), which lists other employers' jobs, also sets
+`AGGREGATOR = True` and, when its terms ask for credit, `ATTRIBUTION_URL`. Its
+postings carry the employer's name as `org`; they never take over a posting an
+employer's own board already lists (`postings_repo.upsert_board_postings`),
+and the dashboard shows "via <name>" linked to `ATTRIBUTION_URL`.
+
 Register the module in `sources/__init__.py`. Boards are rows in the `boards`
 table, added in the UI or with `flask boards import`. Platform quirks
 (pagination stop rules, date formats, remote flags, slug traps) stay inside
@@ -273,7 +281,7 @@ user's settings, so changing a setting never needs a rescrape.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/postings` | `profile`, `maxAgeDays`, `workType`, `employmentType`, `category` (repeatable), `local=true`. Leaves out marked postings and those with an application. Each posting lists `profile_ids`, the enabled profiles it matches; the UI fetches without `profile` and switches and counts profile tabs from that. Returns `{postings, failures, scraped_at, refreshing}` |
+| GET | `/api/postings` | `profile`, `maxAgeDays`, `workType`, `employmentType`, `category` (repeatable), `local=true`. Leaves out marked postings and those with an application. Each posting lists `profile_ids`, the enabled profiles it matches; the UI fetches without `profile` and switches and counts profile tabs from that. `via` is `{name, url}` for an aggregator to credit, else null. Returns `{postings, failures, scraped_at, refreshing}` |
 | POST | `/api/refresh` | Starts a scrape in the background: 202 `{started: true}`, or 200 `{started: false, reason}` with `already_running` or `unavailable` (lock can't be taken, e.g. Redis down) |
 | POST | `/api/visits` | Records a dashboard visit for the "New" badges |
 | GET | `/api/platforms` | Supported platforms, slug help and options |

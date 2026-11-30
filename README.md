@@ -30,6 +30,8 @@ saved to offer.
 
 Supported platforms: Greenhouse, Lever, Ashby, Workable, Teamtailor, Breezy,
 Recruitee, Jobvite, and any careers page with schema.org `JobPosting` markup.
+Remote jobs from many employers can also come from the
+[Jobicy](https://jobicy.com) API, credited as "via Jobicy".
 
 ## Quick start
 

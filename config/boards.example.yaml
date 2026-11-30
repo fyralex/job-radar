@@ -20,3 +20,4 @@ boards:
     org: Tyler Technologies
     category: Gov tech
     options: {us_remote_locations: [United States]}
+  - {platform: jobicy, slug: "geo=usa&industry=engineering", org: Jobicy (remote engineering), category: Remote}

@@ -200,7 +200,8 @@ Every `sources/<platform>.py` exports:
 An aggregator (Jobicy), which lists other employers' jobs, also sets
 `AGGREGATOR = True` and, when its terms ask for credit, `ATTRIBUTION_URL`. Its
 postings carry the employer's name as `org`; they never take over a posting an
-employer's own board already lists (`postings_repo.upsert_board_postings`),
+employer's own board lists, nor reopen one it closed
+(`postings_repo.upsert_board_postings`),
 and the dashboard shows "via <name>" linked to `ATTRIBUTION_URL`.
 
 Register the module in `sources/__init__.py`. Boards are rows in the `boards`

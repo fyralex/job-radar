@@ -58,6 +58,10 @@ def is_aggregator(platform: str) -> bool:
     return bool(getattr(PLATFORMS.get(platform), "AGGREGATOR", False))
 
 
+def aggregator_platforms() -> list[str]:
+    return [key for key in PLATFORMS if is_aggregator(key)]
+
+
 def attribution(platform: str) -> dict[str, str] | None:
     """`{"name", "url"}` for a source whose terms ask to be credited, else None."""
     module = PLATFORMS.get(platform)

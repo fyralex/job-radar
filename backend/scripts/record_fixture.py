@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from job_radar.http import HttpClient
 
 DROP_KEYS = re.compile(
-    r"description|excerpt|content|additional|lists|opening|closing|body|summary|requirements|"
+    r"description|excerpt|logo|content|additional|lists|opening|closing|body|summary|requirements|"
     r"benefits|email|recruit|hiring|manager|contact|creator|owner|user|employee|salary|"
     r"apply.?(form|questions)|questions|compliance|metadata|departments|custom",
     re.IGNORECASE,

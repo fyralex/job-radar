@@ -9,9 +9,11 @@ A failed board is not touched, so a temporary outage never closes its jobs.
 
 An aggregator board (Jobicy...) lists other employers' jobs, so its postings
 can share a key with one from the employer's own board. It only refreshes rows
-it owns or reopens closed ones: an open posting from another board keeps that
-board, its URL and its open/closed lifecycle. An employer board always takes a
-row over, so the direct link wins.
+it owns, or reopens a closed row that an aggregator last listed. A posting
+from an employer board keeps that board, its URL and its open/closed
+lifecycle: when the employer closes a job, an aggregator's lagging copy can't
+bring it back. An employer board always takes a row over, so the direct link
+wins.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from sqlalchemy.orm import Session
 from job_radar.models import BoardRow, PostingRow
 from job_radar.services.filters import PostingView, make_view, posting_key
 from job_radar.services.location import LocationRule
-from job_radar.sources import attribution
+from job_radar.sources import aggregator_platforms, attribution
 from job_radar.sources.common import RawPosting
 
 
@@ -69,6 +71,7 @@ def upsert_board_postings(
             },
         )
     values = list(rows.values())
+    aggregator_boards = select(BoardRow.id).where(BoardRow.platform.in_(aggregator_platforms()))
     for start in range(0, len(values), 500):
         stmt = insert(PostingRow).values(values[start : start + 500])
         stmt = stmt.on_conflict_do_update(
@@ -85,7 +88,8 @@ def upsert_board_postings(
                 "closed_at": None,
             },
             where=(
-                (PostingRow.board_id == stmt.excluded.board_id) | PostingRow.closed_at.is_not(None)
+                (PostingRow.board_id == stmt.excluded.board_id)
+                | (PostingRow.closed_at.is_not(None) & PostingRow.board_id.in_(aggregator_boards))
                 if aggregator
                 else None
             ),

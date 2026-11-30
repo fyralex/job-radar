@@ -20,7 +20,8 @@ Quirks:
 - `url` is the Jobicy listing page, not the employer's. The employer's link is
   a paid feature (Bearer key, $0.01 a job), which isn't used.
 - Pagination: pass `nextCursor` back as `cursor` with the same filters until it
-  is null. Pages also stop when one adds nothing new, and at `MAX_PAGES`.
+  is null. Pages also stop when one adds nothing new, and at `MAX_PAGES`
+  (1,000 jobs), which logs a warning: a search that broad should be narrowed.
 - The 7-day window means a job leaves the feed, and is closed here, a week
   after it was published even if it's still open. The employer's own board, if
   followed, keeps it open (see `AGGREGATOR`).
@@ -38,6 +39,7 @@ Quirks:
 from __future__ import annotations
 
 import html
+import logging
 import re
 from typing import Any
 from urllib.parse import parse_qsl
@@ -55,6 +57,8 @@ from job_radar.sources.common import (
     parse_iso_date,
 )
 from job_radar.sources.options import Option
+
+logger = logging.getLogger(__name__)
 
 PLATFORM_NAME = "Jobicy"
 SLUG_HELP = (
@@ -165,4 +169,12 @@ def fetch_board(client: HttpClient, board: Board) -> list[RawPosting]:
         if not new or not isinstance(next_cursor, str) or not next_cursor:
             break
         cursor = next_cursor
+    else:
+        # Jobs past the cap are left out, and closed if they were open before.
+        logger.warning(
+            "%s: stopped at %d pages (%d jobs); narrow the search to see the rest",
+            board.org,
+            MAX_PAGES,
+            len(postings),
+        )
     return postings

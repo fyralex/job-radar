@@ -332,6 +332,23 @@ class TestJobicy:
         assert len(jobicy.fetch_board(client_no_wait, self.BOARD)) == 1
         assert api.call_count == 2
 
+    @responses.activate
+    def test_fetch_warns_at_the_page_cap(
+        self,
+        client_no_wait: HttpClient,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        monkeypatch.setattr(jobicy, "MAX_PAGES", 2)
+        responses.get("https://jobicy.com/robots.txt", body="User-agent: *\nAllow: /\n")
+        for n in (1, 2):
+            job = {"id": n, "url": f"https://jobicy.com/jobs/{n}", "jobTitle": "Engineer"}
+            responses.get(
+                "https://jobicy.com/api/jobs", json={"jobs": [job], "nextCursor": f"c{n + 1}"}
+            )
+        assert len(jobicy.fetch_board(client_no_wait, self.BOARD)) == 2
+        assert "stopped at 2 pages (2 jobs)" in caplog.text
+
     def test_fetch_rejects_a_bad_slug(self, client_no_wait: HttpClient) -> None:
         with pytest.raises(BoardFetchError, match="unknown Jobicy filter"):
             jobicy.fetch_board(client_no_wait, make_board("jobicy", "q=python"))

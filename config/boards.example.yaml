@@ -21,3 +21,4 @@ boards:
     category: Gov tech
     options: {us_remote_locations: [United States]}
   - {platform: jobicy, slug: "geo=usa&industry=engineering", org: Jobicy (remote engineering), category: Remote}
+  - {platform: himalayas, slug: "q=software engineer&country=US", org: Himalayas (remote software), category: Remote}

@@ -138,6 +138,7 @@ class TestBoards:
             ),
             ({"platform": "jsonld", "slug": "example.com", "org": "X"}, "careers page URL"),
             ({"platform": "jobicy", "slug": "q=python", "org": "X"}, "unknown Jobicy filter"),
+            ({"platform": "himalayas", "slug": "tag=go", "org": "X"}, "unknown Himalayas filter"),
         ],
     )
     def test_validation(self, api: FlaskClient, body: dict[str, Any], message: str) -> None:

@@ -15,6 +15,7 @@ from job_radar.sources import (
     ashby,
     breezy,
     greenhouse,
+    himalayas,
     jobicy,
     jobvite,
     jsonld,
@@ -48,6 +49,7 @@ _MODULES: dict[str, ModuleType] = {
     "recruitee": recruitee,
     "jsonld": jsonld,
     "jobicy": jobicy,
+    "himalayas": himalayas,
 }
 PLATFORMS: dict[str, SourceModule] = {k: cast(SourceModule, m) for k, m in _MODULES.items()}
 
